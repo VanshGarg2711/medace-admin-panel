@@ -4,14 +4,14 @@ from sqlalchemy.orm import sessionmaker
 from dotenv import load_dotenv
 import os
 
-# Load environment variables
 load_dotenv()
 
 DATABASE_URL = os.getenv("DATABASE_URL")
-# Dependency for FastAPI routes
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+
+# 🔥 Force SQLAlchemy to use psycopg2 dialect explicitly
+if DATABASE_URL.startswith("postgresql+psycopg"):
+    DATABASE_URL = DATABASE_URL.replace("postgresql+psycopg", "postgresql+psycopg2")
+
+engine = create_engine(DATABASE_URL)
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+Base = declarative_base()
