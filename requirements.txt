@@ -1,7 +1,7 @@
 fastapi
 uvicorn
-sqlalchemy
-psycopg2-binary
+sqlalchemy==2.0.30
+psycopg2==2.9.9
 python-jose
 passlib[bcrypt]
 python-dotenv
