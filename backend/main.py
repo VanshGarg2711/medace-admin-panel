@@ -115,18 +115,16 @@ def create_default_admin(db: Session):
 # FastAPI app setup
 app = FastAPI(title="medACE Admin Backend")
 
+origins = ["*"]  # Allow all for now (you can lock later to localhost + vercel)
+
+# ✅ middleware must be added right after FastAPI() creation
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",                # local dev
-        "https://medace.vercel.app",            # your frontend (after deploy)
-        "https://medace-admin-panel.onrender.com"  # backend itself
-    ],
+    allow_origins=origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 @app.on_event("startup")
 def startup():
     db = SessionLocal()
@@ -201,3 +199,7 @@ def analytics_difficulty(db: Session = Depends(get_db)):
 @app.get("/api/health")
 def health():
     return {"ok": True}
+@app.get("/")
+def root():
+    return {"message": "medACE backend is live 🚀"}
+
