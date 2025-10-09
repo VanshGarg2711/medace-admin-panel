@@ -12,19 +12,37 @@ from typing import List, Optional, Dict
 import os
 from dotenv import load_dotenv
 
+# ✅ Load environment variables
 load_dotenv()
 
+# ✅ Configuration
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./app.db")
 JWT_SECRET = os.getenv("JWT_SECRET", "change_this_secret")
 ACCESS_TOKEN_EXPIRE_MINUTES = 60
 
-engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False} if "sqlite" in DATABASE_URL else {})
+# ✅ Database setup
+engine = create_engine(
+    DATABASE_URL,
+    connect_args={"check_same_thread": False} if "sqlite" in DATABASE_URL else {},
+)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
-# Database Models
+# ✅ Initialize FastAPI app
+app = FastAPI(title="medACE Admin Backend")
+
+# ✅ Final Render-Compatible CORS Fix
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Allow all for now — can be restricted later
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# ✅ Database Models
 class UserModel(Base):
     __tablename__ = "users"
     id = Column(Integer, primary_key=True, index=True)
@@ -32,6 +50,7 @@ class UserModel(Base):
     name = Column(String)
     password_hash = Column(String)
     role = Column(String, default="admin")
+
 
 class QuestionModel(Base):
     __tablename__ = "questions"
@@ -47,16 +66,20 @@ class QuestionModel(Base):
     explanation = Column(Text, default="")
     created_at = Column(DateTime, default=datetime.utcnow)
 
+
+# ✅ Create tables
 Base.metadata.create_all(bind=engine)
 
-# Schemas
+# ✅ Schemas
 class UserOut(BaseModel):
     id: int
     name: Optional[str]
     email: str
     role: str
+
     class Config:
         orm_mode = True
+
 
 class QuestionIn(BaseModel):
     question_text: str
@@ -69,13 +92,16 @@ class QuestionIn(BaseModel):
     difficulty: str
     explanation: Optional[str] = ""
 
+
 class QuestionOut(QuestionIn):
     id: int
     created_at: datetime
+
     class Config:
         orm_mode = True
 
-# Helpers
+
+# ✅ Helper functions
 def get_db():
     db = SessionLocal()
     try:
@@ -83,17 +109,21 @@ def get_db():
     finally:
         db.close()
 
+
 def hash_password(password: str):
     return pwd_context.hash(password)
 
+
 def verify_password(plain, hashed):
     return pwd_context.verify(plain, hashed)
+
 
 def create_access_token(data: dict):
     to_encode = data.copy()
     expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     to_encode.update({"exp": expire})
     return jwt.encode(to_encode, JWT_SECRET, algorithm="HS256")
+
 
 def decode_access_token(token: str):
     try:
@@ -102,36 +132,32 @@ def decode_access_token(token: str):
     except JWTError:
         return None
 
+
 def get_user_by_email(db: Session, email: str):
     return db.query(UserModel).filter(UserModel.email == email).first()
+
 
 def create_default_admin(db: Session):
     admin = get_user_by_email(db, "admin@example.com")
     if not admin:
-        u = UserModel(email="admin@example.com", name="Admin", password_hash=hash_password("adminpass"))
+        u = UserModel(
+            email="admin@example.com",
+            name="Admin",
+            password_hash=hash_password("adminpass"),
+        )
         db.add(u)
         db.commit()
 
-# FastAPI app setup
-app = FastAPI(title="medACE Admin Backend")
 
-origins = ["*"]  # Allow all for now (you can lock later to localhost + vercel)
-
-# ✅ middleware must be added right after FastAPI() creation
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=origins,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# ✅ Startup event
 @app.on_event("startup")
 def startup():
     db = SessionLocal()
     create_default_admin(db)
     db.close()
 
-# Auth
+
+# ✅ Auth Routes
 @app.post("/api/auth/login")
 def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     user = get_user_by_email(db, form_data.username)
@@ -140,7 +166,10 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
     token = create_access_token({"sub": user.email})
     return {"access_token": token}
 
-def get_current_user(authorization: Optional[str] = Header(None), db: Session = Depends(get_db)):
+
+def get_current_user(
+    authorization: Optional[str] = Header(None), db: Session = Depends(get_db)
+):
     if not authorization:
         raise HTTPException(status_code=401, detail="Not authenticated")
     scheme, _, token = authorization.partition(" ")
@@ -154,25 +183,35 @@ def get_current_user(authorization: Optional[str] = Header(None), db: Session = 
         raise HTTPException(status_code=401, detail="User not found")
     return user
 
+
 @app.get("/api/auth/me", response_model=UserOut)
 def me(current_user: UserModel = Depends(get_current_user)):
     return current_user
 
-# Questions CRUD
+
+# ✅ Questions CRUD
 @app.get("/api/questions", response_model=List[QuestionOut])
 def get_questions(db: Session = Depends(get_db)):
     return db.query(QuestionModel).order_by(QuestionModel.created_at.desc()).all()
 
+
 @app.post("/api/questions", response_model=QuestionOut)
-def create_question(data: QuestionIn, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)):
+def create_question(
+    data: QuestionIn,
+    current_user: UserModel = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     q = QuestionModel(**data.dict())
     db.add(q)
     db.commit()
     db.refresh(q)
     return q
 
+
 @app.delete("/api/questions/{qid}")
-def delete_question(qid: int, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)):
+def delete_question(
+    qid: int, current_user: UserModel = Depends(get_current_user), db: Session = Depends(get_db)
+):
     q = db.query(QuestionModel).filter(QuestionModel.id == qid).first()
     if not q:
         raise HTTPException(status_code=404, detail="Not found")
@@ -180,6 +219,8 @@ def delete_question(qid: int, current_user: UserModel = Depends(get_current_user
     db.commit()
     return {"detail": "deleted"}
 
+
+# ✅ Analytics Routes
 @app.get("/api/analytics/topics")
 def analytics_topics(db: Session = Depends(get_db)):
     rows = db.query(QuestionModel.topic).all()
@@ -187,6 +228,7 @@ def analytics_topics(db: Session = Depends(get_db)):
     for (topic,) in rows:
         counts[topic] = counts.get(topic, 0) + 1
     return [{"topic": k, "count": v} for k, v in counts.items()]
+
 
 @app.get("/api/analytics/difficulty")
 def analytics_difficulty(db: Session = Depends(get_db)):
@@ -196,10 +238,13 @@ def analytics_difficulty(db: Session = Depends(get_db)):
         counts[d] = counts.get(d, 0) + 1
     return [{"difficulty": k, "count": v} for k, v in counts.items()]
 
+
+# ✅ Health & Root
 @app.get("/api/health")
 def health():
     return {"ok": True}
+
+
 @app.get("/")
 def root():
     return {"message": "medACE backend is live 🚀"}
-
