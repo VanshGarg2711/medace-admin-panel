@@ -117,7 +117,11 @@ app = FastAPI(title="medACE Admin Backend")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[
+        "http://localhost:5173",                # local dev
+        "https://medace.vercel.app",            # your frontend (after deploy)
+        "https://medace-admin-panel.onrender.com"  # backend itself
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
