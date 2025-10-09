@@ -1,0 +1,5 @@
+{
+  "name": "medACE Admin Panel",
+  "description": "An admin dashboard for medACE, an AI-powered medical education platform. Administrators can manage questions, analyze user data, and configure system settings.",
+  "requestFramePermissions": []
+}

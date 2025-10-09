@@ -2,7 +2,6 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import Card from '../components/Card';
 import { useAuth } from '../context/AuthContext';
-import { User as UserIcon } from 'lucide-react';
 
 const Profile: React.FC = () => {
     const navigate = useNavigate();

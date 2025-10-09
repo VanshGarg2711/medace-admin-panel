@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import Card from '../components/Card';
-import { BookOpen, Users, BarChart3, Activity } from 'lucide-react';
+import { BookOpen, Users, Activity } from 'lucide-react';
 import QuestionsLineChart from '../components/charts/QuestionsLineChart';
 import DifficultyBarChart from '../components/charts/DifficultyBarChart';
 import TopicPieChart from '../components/charts/TopicPieChart';
